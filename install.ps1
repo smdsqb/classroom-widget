@@ -32,20 +32,26 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements | Out-Null
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-        Write-Host "Git installed but PATH not refreshed. Close this window, reopen PowerShell and run: irm is.gd/cwidget | iex" -ForegroundColor Red
+        Write-Host "Git installed but PATH not refreshed. Close this window, reopen PowerShell and run: irm https://raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1 | iex" -ForegroundColor Red
         exit 1
     }
 }
 
 # ---- 2. Clone or update ----
+# (git writes progress to stderr; wrap it so PowerShell never paints it red)
+$eapSave = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 if (Test-Path (Join-Path $Dest ".git")) {
     Write-Host "Updating existing copy..." -ForegroundColor Yellow
-    git -C $Dest pull --ff-only origin main 2>$null
+    git -C $Dest pull --ff-only --quiet origin main 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Host "Pull failed (offline?) - using local copy." -ForegroundColor Yellow }
 } else {
     Write-Host "Downloading widget..." -ForegroundColor Yellow
     if (Test-Path $Dest) { Remove-Item $Dest -Recurse -Force }
-    git clone --depth 1 $RepoUrl $Dest | Out-Null
+    git clone --depth 1 --quiet $RepoUrl $Dest 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Host "Clone failed - check your internet and run again." -ForegroundColor Red; $ErrorActionPreference = $eapSave; exit 1 }
 }
+$ErrorActionPreference = $eapSave
 
 # ---- 3. Groq API key (stored locally only, never in git) ----
 Write-Host ""
