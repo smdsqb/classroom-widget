@@ -1,0 +1,55 @@
+# Classroom Widget
+
+Windows 11 widgets-board style widget for the classroom monitor: a big auto-rotating
+news card (cricket, IPL, football, movies, box office, GTA 6, tech, politics, buzz —
+with one-line Groq AI summaries) plus a live class/break schedule card with lunch
+countdown and alerts. When the news card finishes a full revolution of the queue,
+it instantly fetches a fresh batch of headlines.
+
+## Install (one command)
+
+On the classroom PC, open PowerShell and run:
+
+```powershell
+irm https://raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1 | iex
+```
+
+The installer asks for your Groq API key once, saves it locally
+(`config.local.js`, git-ignored, never uploaded), installs Git if needed,
+clones the app to `%LOCALAPPDATA%\ClassroomWidget`, registers a hidden
+auto-update task, creates a **Classroom Widget** desktop shortcut and opens
+the widget in an Edge app window (~1180×780, no browser bars). The widget only
+exists while that window is open — nothing runs or shows otherwise.
+
+## Auto-updates
+
+A hidden Scheduled Task ("ClassroomWidget Updater") runs `update.ps1` every
+15 minutes and at logon. Whenever you push code to this repo from anywhere,
+the classroom PC pulls it and the widget reloads itself (it also checks the
+version tag on GitHub every 10 minutes). To ship an update, bump
+`version.js` and push.
+
+## Timetable (built in)
+
+- **Until Thursday 10 Dec 2026** — current schedule with Zero Hour exams:
+  7 Dec Math A, 8 Dec Math B, 9 Dec Physics, 10 Dec Chemistry.
+  Language slot 1:45 pm = French (Mon–Wed), Math A (Thu–Sat).
+- **From Friday 11 Dec 2026** — normal days:
+  classes run 9:10 am – 5:00 pm; juice break 10:40–10:50 am;
+  lunch 1:25–2:00 pm; short break 3:00–3:10 pm.
+  All study hours (morning 7:30–8:40, evening 6–8 pm, night 8:30–9:30 pm) unchanged.
+- Sundays show a holiday card.
+
+All times live in `js/schedule.js` — edit, bump `version.js`, push, done.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | Widget shell (Windows widgets-board look, left rail + cards) |
+| `css/styles.css` | Windows 11 dark Fluent theme |
+| `js/config.js` | Topics, rotation speed, proxies, Groq model |
+| `js/schedule.js` | Timetable engine (edit schedules here) |
+| `js/app.js` | News fetch/rotate, Groq summaries, countdowns, auto-update check |
+| `install.ps1` / `update.ps1` | Installer + silent updater |
+| `version.js` | Version tag the updater watches |
