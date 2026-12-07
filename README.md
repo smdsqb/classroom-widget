@@ -6,25 +6,31 @@ with one-line Groq AI summaries) plus a live class/break schedule card with lunc
 countdown and alerts. When the news card finishes a full revolution of the queue,
 it instantly fetches a fresh batch of headlines.
 
-## Install (one command)
+## Install (one short command)
 
 On the classroom PC, open PowerShell and run:
 
 ```powershell
-irm https://raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1 | iex
+irm is.gd/cwidget | iex
 ```
 
-The installer asks for your Groq API key once, saves it locally
-(`config.local.js`, git-ignored, never uploaded), installs Git if needed,
-clones the app to `%LOCALAPPDATA%\ClassroomWidget`, registers a hidden
-auto-update task, creates a **Classroom Widget** desktop shortcut and opens
-the widget in an Edge app window (~1180×780, no browser bars). The widget only
+(that is a short link to `raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1`)
+
+The installer asks for your Groq API key once (right-click to paste, or press
+Enter to skip / keep an existing key — it echoes the key length so you can
+confirm the whole key landed), saves it locally (`config.local.js`,
+git-ignored, never uploaded), installs Git if needed, clones the app to
+`%LOCALAPPDATA%\ClassroomWidget`, registers a hidden auto-update task (one
+UAC prompt; if admin rights are declined it falls back to a Startup-folder
+updater), creates a **Classroom Widget** desktop shortcut and opens the
+widget in an Edge app window (~1180×780, no browser bars). The widget only
 exists while that window is open — nothing runs or shows otherwise.
 
 ## Auto-updates
 
 A hidden Scheduled Task ("ClassroomWidget Updater") runs `update.ps1` every
-15 minutes and at logon. Whenever you push code to this repo from anywhere,
+15 minutes and at logon (or a Startup-folder shortcut at logon if the UAC
+prompt was declined). Whenever you push code to this repo from anywhere,
 the classroom PC pulls it and the widget reloads itself (it also checks the
 version tag on GitHub every 10 minutes). To ship an update, bump
 `version.js` and push.
@@ -51,5 +57,5 @@ All times live in `js/schedule.js` — edit, bump `version.js`, push, done.
 | `js/config.js` | Topics, rotation speed, proxies, Groq model |
 | `js/schedule.js` | Timetable engine (edit schedules here) |
 | `js/app.js` | News fetch/rotate, Groq summaries, countdowns, auto-update check |
-| `install.ps1` / `update.ps1` | Installer + silent updater |
+| `install.ps1` / `register-task.ps1` / `update.ps1` | Installer + task registration + silent updater |
 | `version.js` | Version tag the updater watches |
