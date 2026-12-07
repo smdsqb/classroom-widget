@@ -1,9 +1,9 @@
 # ============================================================
 #  Classroom Widget - one-click installer for Windows
-#  Run in PowerShell (short link):
-#    irm is.gd/cwidget | iex
-#  (full link:
-#    irm https://raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1 | iex )
+#  Run in PowerShell (raw link - always works):
+#    irm https://raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1 | iex
+#  Alternatives: irm tinyurl.com/295qwvkx | iex   or   irm is.gd/cwidget | iex
+#  After the first install, just type: cw
 #  What it does:
 #    1. Installs Git (winget) if missing
 #    2. Clones/updates the widget to %LOCALAPPDATA%\ClassroomWidget
@@ -117,8 +117,20 @@ $sc.Save()
 Write-Host "Launching widget..." -ForegroundColor Yellow
 Start-Process $edge "--app=`"$appUrl`" --window-size=1180,780"
 
+# ---- 7. 'cw' command: from now on just type cw in any PowerShell window ----
+try {
+    $prof = $PROFILE.CurrentUserAllHosts
+    $profDir = Split-Path $prof -Parent
+    if (-not (Test-Path $profDir)) { New-Item -ItemType Directory -Path $profDir -Force | Out-Null }
+    if (-not ((Test-Path $prof) -and (Select-String -Path $prof -Pattern "function cw" -Quiet))) {
+        Add-Content -Path $prof -Value "function cw { irm 'https://raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1' | iex }"
+        Write-Host "Added 'cw' command - in a NEW PowerShell window just type: cw" -ForegroundColor Green
+        Write-Host "(to use it right now, run:  . \$PROFILE  first)" -ForegroundColor DarkGray
+    }
+} catch { }
+
 Write-Host ""
 Write-Host "Done! The widget auto-updates every 15 minutes and at every logon." -ForegroundColor Green
 Write-Host "Every push to github.com/smdsqb/classroom-widget lands on this PC automatically." -ForegroundColor Green
-Write-Host "Re-run install any time with one short line:  irm is.gd/cwidget | iex" -ForegroundColor Green
+Write-Host "Re-run install any time - in a new PowerShell window just type: cw" -ForegroundColor Green
 Write-Host ""
