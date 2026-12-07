@@ -1,12 +1,15 @@
 # ============================================================
 #  Classroom Widget - one-click installer for Windows
-#  Run in PowerShell:
-#    irm https://raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1 | iex
+#  Run in PowerShell (short link):
+#    irm is.gd/cwidget | iex
+#  (full link:
+#    irm https://raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1 | iex )
 #  What it does:
 #    1. Installs Git (winget) if missing
 #    2. Clones/updates the widget to %LOCALAPPDATA%\ClassroomWidget
 #    3. Saves your Groq API key locally (config.local.js, never committed)
-#    4. Registers a hidden Scheduled Task that auto-updates every 15 min + at logon
+#    4. Registers the auto-update task (UAC prompt; falls back to
+#       a Startup-folder shortcut if admin rights are declined)
 #    5. Creates a "Classroom Widget" desktop shortcut (Edge app window)
 #    6. Launches the widget
 # ============================================================
@@ -14,6 +17,11 @@
 $ErrorActionPreference = "Stop"
 $RepoUrl = "https://github.com/smdsqb/classroom-widget.git"
 $Dest    = Join-Path $env:LOCALAPPDATA "ClassroomWidget"
+
+function KeyHint([string]$k) {
+    if ($k.Length -gt 14) { return ("{0}...{1}" -f $k.Substring(0, 8), $k.Substring($k.Length - 4)) }
+    return $k
+}
 
 Write-Host ""
 Write-Host "=== Classroom Widget installer ===" -ForegroundColor Cyan
@@ -24,7 +32,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements | Out-Null
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-        Write-Host "Git installed but PATH not refreshed. Close this window, reopen PowerShell and run the installer again." -ForegroundColor Red
+        Write-Host "Git installed but PATH not refreshed. Close this window, reopen PowerShell and run: irm is.gd/cwidget | iex" -ForegroundColor Red
         exit 1
     }
 }
@@ -40,35 +48,52 @@ if (Test-Path (Join-Path $Dest ".git")) {
 }
 
 # ---- 3. Groq API key (stored locally only, never in git) ----
+Write-Host ""
+Write-Host "Groq API key (optional - powers the AI one-line summaries)." -ForegroundColor Yellow
+Write-Host "To paste: right-click inside this window (or Ctrl+V in Windows Terminal)." -ForegroundColor DarkGray
 $cfgPath = Join-Path $Dest "config.local.js"
 $existingKey = ""
 if (Test-Path $cfgPath) {
     $raw = Get-Content $cfgPath -Raw
-    if ($raw -match 'groqApiKey"\s*:\s*"([^"]+)"') { $existingKey = $Matches[1] }
+    if ($raw -match 'groqApiKey\s*:\s*"([^"]+)"') { $existingKey = $Matches[1] }
 }
-$prompt = "Paste your Groq API key"
-if ($existingKey) { $prompt = "Groq API key [$($existingKey.Substring(0,6))...] - press Enter to keep, or paste a new one" }
-$key = Read-Host $prompt
+if ($existingKey) {
+    Write-Host "A key is already saved ($(KeyHint $existingKey)). Press Enter to keep it." -ForegroundColor DarkGray
+}
+$key = (Read-Host "Paste the full key and press Enter  (or just Enter to skip)").Trim()
 if (-not $key -and $existingKey) { $key = $existingKey }
 if ($key) {
+    if ($key -notmatch '^gsk_') {
+        Write-Host "Heads up: Groq keys normally start with 'gsk_'. Saving anyway." -ForegroundColor Yellow
+    }
     $escaped = $key.Replace('\', '\\').Replace('"', '\"')
     Set-Content -Path $cfgPath -Value "window.LOCAL_CONFIG = { groqApiKey: `"$escaped`" };" -Encoding UTF8
-    Write-Host "Groq key saved locally (config.local.js - git-ignored, never uploaded)." -ForegroundColor Green
+    Write-Host "Key saved: $(KeyHint $key) ($($key.Length) chars) - local file only, never uploaded." -ForegroundColor Green
+    Write-Host "If that char count looks too short, the paste got cut - edit the key with:" -ForegroundColor Yellow
+    Write-Host "    notepad `"$cfgPath`"" -ForegroundColor Yellow
 } else {
-    Write-Host "No key given - news will show headlines without AI summaries." -ForegroundColor Yellow
+    Write-Host "Skipped - summaries stay off until a key is set (same notepad command above)." -ForegroundColor Yellow
 }
 
-# ---- 4. Scheduled Task: auto-update every 15 min + at logon ----
-Write-Host "Registering auto-update task..." -ForegroundColor Yellow
+# ---- 4. Auto-update task: UAC prompt for admin, Startup fallback without ----
+Write-Host "Setting up auto-update..." -ForegroundColor Yellow
 $updater = Join-Path $Dest "update.ps1"
-$action  = New-ScheduledTaskAction -Execute "powershell.exe" `
-           -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$updater`""
-$trigLogon = New-ScheduledTaskTrigger -AtLogOn
-$trigLoop  = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) `
-             -RepetitionInterval (New-TimeSpan -Minutes 15) `
-             -RepetitionDuration (New-TimeSpan -Days 3650)
-Register-ScheduledTask -TaskName "ClassroomWidget Updater" -Action $action `
-    -Trigger $trigLogon, $trigLoop -Force | Out-Null
+$taskOk = $false
+try {
+    Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden `
+        -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$Dest\register-task.ps1`""
+    $taskOk = [bool](Get-ScheduledTask -TaskName "ClassroomWidget Updater" -ErrorAction SilentlyContinue)
+} catch { }
+if ($taskOk) {
+    Write-Host "Auto-update task registered (every 15 min + at logon)." -ForegroundColor Green
+} else {
+    $wsh2 = New-Object -ComObject WScript.Shell
+    $lnk = $wsh2.CreateShortcut((Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup\ClassroomWidget Update.lnk"))
+    $lnk.TargetPath = "powershell.exe"
+    $lnk.Arguments  = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$updater`""
+    $lnk.Save()
+    Write-Host "Admin prompt declined - updater will run at every logon instead (Startup folder)." -ForegroundColor Yellow
+}
 
 # ---- 5. Desktop shortcut (Edge app window, no browser bars) ----
 Write-Host "Creating desktop shortcut..." -ForegroundColor Yellow
@@ -94,5 +119,6 @@ Start-Process $edge "--app=`"$appUrl`" --window-size=1180,780"
 
 Write-Host ""
 Write-Host "Done! The widget auto-updates every 15 minutes and at every logon." -ForegroundColor Green
-Write-Host "Every time you push code to github.com/smdsqb/classroom-widget, the PC picks it up automatically." -ForegroundColor Green
+Write-Host "Every push to github.com/smdsqb/classroom-widget lands on this PC automatically." -ForegroundColor Green
+Write-Host "Re-run install any time with one short line:  irm is.gd/cwidget | iex" -ForegroundColor Green
 Write-Host ""
