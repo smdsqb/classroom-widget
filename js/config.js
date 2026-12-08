@@ -9,6 +9,7 @@ window.CW_CONFIG = {
   maxItemsPerFetch: 6,         // headlines kept per topic per refresh
   maxQueue: 60,                // rotation queue size
   cycleFetchMinGapMinutes: 2,  // min minutes between cycle-end re-fetches
+  fetchTimeoutSeconds: 8,      // per-request timeout so slow proxies never stall the card
 
   // Auto-update: compares local version.js against GitHub every N minutes
   versionCheckMinutes: 10,

@@ -150,7 +150,7 @@
     for (i = 0; i < periods.length; i++) {
       p = periods[i];
       if (p.endMin <= nowMin && !(cur && curIdx === i)) continue;
-      if (html.split("<li").length > 9) { html += '<li class="dim">…</li>'; break; }
+      if (html.split("<li").length > 13) { html += '<li class="dim">…</li>'; break; }
       var cls = (cur && curIdx === i) ? "now" : (next && p === next ? "next" : "");
       html += '<li class="' + cls + '"><span>' + esc(p.name) + '</span><span class="t">' + S.fmtClock(p.startMin) + '</span></li>';
     }
@@ -201,7 +201,6 @@
   var qIndex = -1;
   var rotateTimer = null;
   var paused = false;
-  var fetchAbort = false;
 
   function googleNewsUrl(topic) {
     if (MOCK) return "mockfeed.xml?topic=" + topic.key;
@@ -217,7 +216,9 @@
       return j.items.map(function (it) {
         return { title: it.title || "", source: (it.author || "").trim(),
                  pub: it.pubDate || "", guid: it.guid || it.link || it.title,
-                 desc: it.description || "" };
+                 link: it.link || it.guid || "",
+                 desc: it.description || "",
+                 img: (it.thumbnail && it.thumbnail) || (it.enclosure && it.enclosure.link) || "" };
       });
     }
     if (type === "wrap") {
@@ -228,21 +229,43 @@
     return text; // raw RSS XML
   }
 
+  function fetchWithTimeout(url, ms) {
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms);
+    return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) { clearTimeout(timer); if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .catch(function (e) { clearTimeout(timer); throw e; });
+  }
+
   function fetchViaChannels(url) {
+    var timeoutMs = (C.fetchTimeoutSeconds || 8) * 1000;
     if (MOCK) {
-      return fetch(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
-        .then(function (t) { return normalizeChannel("raw", t); });
+      return fetchWithTimeout(url, timeoutMs).then(function (t) { return normalizeChannel("raw", t); });
     }
     var idx = 0;
     function attempt() {
       if (idx >= C.channels.length) return Promise.reject(new Error("all channels failed"));
       var ch = C.channels[idx++];
-      return fetch(ch.make(url))
-        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      return fetchWithTimeout(ch.make(url), timeoutMs)
         .then(function (t) { return normalizeChannel(ch.type, t); })
         .catch(function () { return attempt(); });
     }
     return attempt();
+  }
+
+  // Google News RSS sometimes ships a thumbnail via <enclosure> or <media:content>
+  function enclosureOrMedia(it) {
+    var enc = it.querySelector("enclosure");
+    if (enc && enc.getAttribute("url")) return enc.getAttribute("url");
+    var nodes = it.getElementsByTagName("*");
+    for (var j = 0; j < nodes.length; j++) {
+      var tg = (nodes[j].tagName || nodes[j].nodeName || "").toLowerCase();
+      if (tg === "media:content" || tg === "media:thumbnail") {
+        var u = nodes[j].getAttribute("url");
+        if (u) return u;
+      }
+    }
+    return "";
   }
 
   function parseFeed(input, topic) {
@@ -257,7 +280,9 @@
           source: (it.querySelector("source") || {}).textContent || "",
           pub: (it.querySelector("pubDate") || {}).textContent || "",
           guid: (it.querySelector("guid") || {}).textContent || "",
-          desc: (it.querySelector("description") || {}).textContent || ""
+          link: (it.querySelector("link") || {}).textContent || "",
+          desc: (it.querySelector("description") || {}).textContent || "",
+          img: enclosureOrMedia(it)
         };
       });
     }
@@ -278,10 +303,10 @@
         if (cut > 40 && !source) { source = title.slice(cut + 3); title = title.slice(0, cut); }
       }
 
-      // try to find an image in the description HTML
-      var img = "";
+      // find an image: feed-provided (enclosure / media:content / thumbnail) or in the description HTML
+      var img = r.img || "";
       var m = desc.match(/<img[^>]+src=["']([^"']+)["']/i);
-      if (m) img = m[1];
+      if (m && !img) img = m[1];
 
       out.push({
         id: hash(guid),
@@ -291,52 +316,81 @@
         topic: topic.key,
         label: topic.label,
         grad: topic.grad,
+        link: r.link || "",
         img: img
       });
     });
     return out;
   }
 
-  function fetchAllTopics() {
-    var seen = lsGet("cw_seen", []);
-    var seenMap = {};
-    seen.forEach(function (id) { seenMap[id] = true; });
+  // Progressive fetch: each topic resolves on its own, the very first bucket that
+  // lands puts a card on screen (no more long "Connecting to news feeds…" waits).
+  var refreshInFlight = false;
+  var shownFirstCard = false;
 
-    var jobs = C.topics.map(function (topic) {
-      return fetchViaChannels(googleNewsUrl(topic))
-        .then(function (result) { return parseFeed(result, topic); })
-        .catch(function (e) { if (MOCK) console.error("topic fail", topic.key, e && (e.message || String(e))); return []; });
+  function commitQueue(buckets, seenMap, coldStart) {
+    var merged = [], maxLen = 0, dup = {}, all = [];
+    Object.keys(buckets).forEach(function (k) {
+      var b = buckets[k];
+      if (maxLen < b.length) maxLen = b.length;
+      b.forEach(function (it) { all.push(it); });
     });
+    for (var r = 0; r < maxLen; r++) {
+      Object.keys(buckets).forEach(function (k) {
+        var it = buckets[k][r];
+        if (it && !seenMap[it.id] && !dup[it.id]) { dup[it.id] = true; merged.push(it); }
+      });
+    }
+    // everything already seen on a cold start? recycle the freshest items
+    if (merged.length === 0 && coldStart && all.length > 0) {
+      merged = all.slice();
+      lsSet("cw_seen", []);
+    }
+    merged.sort(function (a, b) { return b.ts - a.ts; });
+    queue = merged.slice(0, C.maxQueue);
 
-    return Promise.all(jobs).then(function (buckets) {
-      // round-robin interleave topics so the rotation mixes cricket / movies / tech / politics…
-      var merged = [], maxLen = 0, dup = {};
-      buckets.forEach(function (b) { maxLen = Math.max(maxLen, b.length); });
-      for (var r = 0; r < maxLen; r++) {
-        buckets.forEach(function (b) {
-          var it = b[r];
-          if (it && !seenMap[it.id] && !dup[it.id]) { dup[it.id] = true; merged.push(it); }
-        });
-      }
-      merged.sort(function (a, b) { return b.ts - a.ts; });
-      queue = merged.slice(0, C.maxQueue);
-
+    if (queue.length > 0) {
       // cache for instant load next time (never wipe a good cache on a failed refresh)
-      if (queue.length > 0) {
-        lsSet("cw_cache", { ts: Date.now(), items: queue.slice(0, 24) });
+      lsSet("cw_cache", { ts: Date.now(), items: queue.slice(0, 24) });
+      if (coldStart) {
+        qIndex = -1; next(); resetRotation();
+        shownFirstCard = true;
+      } else if (qIndex >= queue.length) {
+        qIndex = qIndex % queue.length;
       }
+    }
+    return queue.length;
+  }
 
-      if (queue.length === 0) {
-        // everything seen — allow a re-run of the freshest items
-        var all = [];
-        buckets.forEach(function (b) { all = all.concat(b); });
-        all.sort(function (a, b) { return b.ts - a.ts; });
-        if (all.length > 0) {
-          queue = all.slice(0, C.maxQueue);
-          lsSet("cw_seen", []);
-        }
-      }
-      return queue.length;
+  function refreshNews() {
+    if (refreshInFlight) return;
+    refreshInFlight = true;
+    var coldStart = !shownFirstCard;
+    var seenMap = {};
+    lsGet("cw_seen", []).forEach(function (id) { seenMap[id] = true; });
+    var buckets = {};
+    var remaining = C.topics.length;
+
+    C.topics.forEach(function (topic) {
+      buckets[topic.key] = [];
+      fetchViaChannels(googleNewsUrl(topic))
+        .then(function (result) { return parseFeed(result, topic); })
+        .then(function (items) {
+          buckets[topic.key] = items;
+          if (coldStart && !shownFirstCard) commitQueue(buckets, seenMap, true); // first card ASAP
+        })
+        .catch(function () { })
+        .then(function () {
+          remaining--;
+          if (remaining === 0) {
+            refreshInFlight = false;
+            var n = commitQueue(buckets, seenMap, coldStart && !shownFirstCard);
+            if (n === 0 && !shownFirstCard) {
+              $("newsTitle").textContent = "Can't reach the news feeds — retrying in 2 minutes…";
+              setTimeout(refreshNews, 120000);
+            }
+          }
+        });
     });
   }
 
@@ -389,11 +443,15 @@
   }
 
   // ---------- rendering ----------
+  var currentItemId = "";
+  var resolveInFlight = {};
+
   function showItem(item) {
     var card = $("newsCard");
     card.classList.add("fade");
 
     setTimeout(function () {
+      currentItemId = item.id;
       $("srcName").textContent = item.source;
       $("srcDot").style.background = colorFor(item.source);
       $("newsAge").textContent = age(item.ts) || "just now";
@@ -411,10 +469,11 @@
         pre.onload = function () {
           media.style.backgroundImage = "url(\"" + item.img.replace(/"/g, "") + "\")";
         };
-        pre.onerror = function () { fallbackMedia(media, item); };
+        pre.onerror = function () { fallbackMedia(media, item); resolveImage(item); };
         pre.src = item.img;
       } else {
         fallbackMedia(media, item);
+        resolveImage(item);
       }
 
       card.classList.remove("fade");
@@ -438,6 +497,49 @@
     media.classList.add("topic-fallback");
     media.setAttribute("data-topic", item.label);
     media.style.background = "linear-gradient(135deg, " + item.grad[0] + " 0%, " + item.grad[1] + " 100%)";
+  }
+
+  // ---------- article image resolution ----------
+  // Google News RSS rarely includes the photo, so we fetch the article page (through
+  // the same proxy chain) and pull its og:image. Results are cached in localStorage.
+  function applyImage(item, url) {
+    if (currentItemId !== item.id) return; // rotation moved on
+    var media = $("newsMedia");
+    media.classList.remove("topic-fallback");
+    media.style.background = "";
+    media.style.backgroundImage = "url(\"" + url.replace(/"/g, "") + "\")";
+  }
+
+  function resolveImage(item) {
+    if (!item.link || resolveInFlight[item.id]) return;
+    var cache = lsGet("cw_imgs", {});
+    if (cache[item.id]) { applyImage(item, cache[item.id]); return; }
+    resolveInFlight[item.id] = true;
+    var pages = [
+      "https://api.allorigins.win/raw?url=" + encodeURIComponent(item.link),
+      "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(item.link)
+    ];
+    var pIdx = 0;
+    function attemptPage() {
+      if (pIdx >= pages.length) return;
+      fetchWithTimeout(pages[pIdx++], 9000)
+        .then(function (t) {
+          var m = t.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+               || t.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i)
+               || t.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i)
+               || t.match(/["']thumbnailUrl["']\s*:\s*["']([^"']+)["']/i);
+          if (!m) throw new Error("no og:image");
+          var u = m[1].replace(/\\u0026/g, "&").replace(/&amp;/g, "&");
+          if (!/^https?:\/\//i.test(u)) throw new Error("bad url");
+          cache[item.id] = u;
+          var ks = Object.keys(cache);
+          if (ks.length > 200) delete cache[ks[0]];
+          lsSet("cw_imgs", cache);
+          applyImage(item, u);
+        })
+        .catch(function () { attemptPage(); });
+    }
+    attemptPage();
   }
 
   function renderDots() {
@@ -489,13 +591,8 @@
       queue = c.items;
       next();
       resetRotation();
+      shownFirstCard = true;
     }
-  }
-
-  function refreshNews() {
-    fetchAllTopics().then(function (n) {
-      if (n > 0) { qIndex = -1; next(); resetRotation(); }
-    }).catch(function (e) { if (MOCK) console.error("refreshNews", e); /* keep current */ });
   }
 
   // ============================================================
