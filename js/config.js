@@ -1,7 +1,7 @@
 // Classroom Widget — configuration
 // Your Groq API key lives in config.local.js (created by the installer, not in git).
 window.CW_CONFIG = {
-  userName: "Meha",
+  userName: "J1 Boys",
 
   // News card
   rotationSeconds: 8,          // auto-rotate speed
