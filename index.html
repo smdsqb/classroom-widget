@@ -61,8 +61,8 @@
           </div>
         </article>
 
-        <aside class="side-col">
-          <article class="card sched-card" id="schedCard">
+        <article class="card sched-card" id="schedCard">
+          <div class="sched-left">
             <div class="sched-head">
               <p class="sched-label" id="schedLabel">TODAY</p>
               <span class="sched-badge" id="schedBadge">School day</span>
@@ -76,7 +76,8 @@
             </div>
             <div class="progress"><div class="progress-fill" id="nowProgress"></div></div>
             <p class="sched-next" id="nextLine">Up next: &mdash;</p>
-
+          </div>
+          <div class="sched-right">
             <div class="lunch-row" id="lunchRow">
               <svg class="lunch-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3v7M8 3v7M6.5 10v11M6.5 3v0M17 3c-2 1.5-3 3.5-3 6 0 2 1 3 3 3v9M17 3v9"/></svg>
               <div class="lunch-text">
@@ -86,13 +87,12 @@
               <span class="lunch-timer" id="lunchTimer">--:--</span>
             </div>
             <div class="alert hidden" id="alertBox"></div>
-
             <div class="rest">
               <p class="rest-title">Rest of today</p>
               <ul class="rest-list" id="restList"></ul>
             </div>
-          </article>
-        </aside>
+          </div>
+        </article>
       </section>
     </main>
   </div>
