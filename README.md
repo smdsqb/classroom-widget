@@ -1,10 +1,13 @@
 # Classroom Widget
 
-Windows 11 widgets-board style widget for the classroom monitor: a big auto-rotating
-news card (cricket, IPL, football, movies, box office, GTA 6, tech, politics, buzz —
-with one-line Groq AI summaries) plus a live class/break schedule card with lunch
-countdown and alerts. When the news card finishes a full revolution of the queue,
-it instantly fetches a fresh batch of headlines.
+Windows 11 widgets-board style widget for the classroom monitor, designed with an
+Apple-inspired visual language (SF-style typography, frosted glass, continuous
+corners, soft light): a big auto-rotating news card (cricket, IPL, football,
+movies, box office, GTA 6, tech, politics, buzz — with one-line Groq AI summaries,
+LIVE badge and article photos) plus a live class/break schedule card with
+countdowns and alerts for every break, meal and juice of the day. When the news
+card finishes a full revolution of the queue, it instantly fetches a fresh batch
+of headlines.
 
 ## Install (one short command)
 
@@ -23,7 +26,7 @@ git-ignored, never uploaded), installs Git if needed, clones the app to
 `%LOCALAPPDATA%\ClassroomWidget`, registers a hidden auto-update task (one
 UAC prompt; if admin rights are declined it falls back to a Startup-folder
 updater), creates a **Classroom Widget** desktop shortcut and opens the
-widget in an Edge app window (~1600×900, no browser bars). The widget only
+widget in an Edge app window (1600×900, no browser bars). The widget only
 exists while that window is open — nothing runs or shows otherwise.
 
 ## Auto-updates
@@ -37,14 +40,20 @@ version tag on GitHub every 10 minutes). To ship an update, bump
 
 ## Layout
 
-The news card sits on top, full width, with big photos and headline; the schedule
-card runs horizontally below it (current class + countdown on the left, lunch
-row and the rest-of-today pills on the right). Article images come from the feed
-when available, otherwise the widget resolves the article's `og:image` in the
-background and caches it. Every feed request is time-boxed (8 s) so a slow proxy
-never leaves the card stuck on "Connecting to news feeds…" — the first headline
-that lands goes on screen immediately and failed refreshes retry after 2 minutes
-with a visible message.
+The news card sits on top, full width, with big photos, headline, LIVE badge and
+AI summary; the schedule card runs horizontally below it (current class +
+countdown on the left, next-break row and the rest-of-today pills on the right).
+Article images come from the feed when available, otherwise the widget resolves
+the article's `og:image` in the background and caches it. The news pipeline
+renders the first card as soon as any feed responds — no long "Connecting…"
+waits — and cached headlines show instantly on startup.
+
+## Breaks & meals
+
+The break row tracks every break of the day, not just lunch: Juice Break, Lunch
+Break, Snack Break, Dinner and Short Break all get a countdown before ("Snack in
+12 min"), an "ends in" timer while on, and a "done for today" state afterwards.
+Milestone alerts (30/15/10/5/2/0 min) fire for each break by name.
 
 ## Windows widgets board app (real Win+W widget)
 
@@ -52,8 +61,7 @@ with a visible message.
 Add widgets next to the Microsoft cards, like below "Discover"). It is a C#
 widget provider (`Microsoft.Windows.Widgets.Providers` / `IWidgetProvider`)
 packaged as MSIX, because that is the only way third-party widgets can enter the
-Windows widgets board (and the web-HTML widget mode is restricted to EEA
-devices). Build and install instructions: `winwidget/README.md`.
+Windows widgets board. Build and install instructions: `winwidget/README.md`.
 
 ## Timetable (built in)
 
@@ -73,10 +81,9 @@ All times live in `js/schedule.js` — edit, bump `version.js`, push, done.
 | File | Purpose |
 | --- | --- |
 | `index.html` | Widget shell (Windows widgets-board look, left rail + cards) |
-| `css/styles.css` | Windows 11 dark Fluent theme |
+| `css/styles.css` | Windows 11 dark Fluent theme with Apple design language |
 | `js/config.js` | Topics, rotation speed, proxies, Groq model |
 | `js/schedule.js` | Timetable engine (edit schedules here) |
 | `js/app.js` | News fetch/rotate, Groq summaries, countdowns, auto-update check |
 | `install.ps1` / `register-task.ps1` / `update.ps1` | Installer + task registration + silent updater |
 | `version.js` | Version tag the updater watches |
-| `winwidget/` | Real widgets-board widget (C# IWidgetProvider, MSIX) |
