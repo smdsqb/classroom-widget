@@ -44,14 +44,17 @@
   //  SCHEDULE CARD
   // ============================================================
   var alertMilestones = [30, 15, 10, 5, 2, 0];
-  var milestoneMsgs = {
-    30: "Lunch in 30 minutes — hang in there!",
-    15: "Lunch in 15 minutes — halfway there!",
-    10: "Lunch in 10 minutes — almost time!",
-    5:  "Lunch in 5 minutes — pack up!",
-    2:  "Lunch in 2 minutes — get ready!",
-    0:  "LUNCH TIME! Go enjoy your food."
+  var milestoneTails = {
+    30: "hang in there!",
+    15: "halfway there!",
+    10: "almost time!",
+    5:  "pack up!",
+    2:  "get ready!"
   };
+  function milestoneMsg(name, m) {
+    if (m === 0) return name.toUpperCase() + " TIME! Go enjoy it.";
+    return name + " in " + m + " minutes — " + milestoneTails[m];
+  }
 
   function renderSchedule() {
     var now = new Date();
@@ -68,7 +71,7 @@
       $("nowCount").textContent = "--:--";
       $("nowProgress").style.width = "0%";
       $("nextLine").textContent = "Up next: Morning Study, tomorrow 7:30 AM";
-      $("lunchMain").textContent = "No lunch rush today";
+      $("lunchMain").textContent = "No breaks today";
       $("lunchSub").textContent = "Enjoy the day off";
       $("lunchTimer").textContent = "--:--";
       $("lunchRow").classList.remove("hot");
@@ -77,8 +80,7 @@
       return;
     }
 
-    var lunch = null, i, p;
-    for (i = 0; i < periods.length; i++) { if (periods[i].type === "lunch") { lunch = periods[i]; break; } }
+    var i, p;
 
     // find current / next
     var cur = null, next = null, curIdx = -1;
@@ -95,7 +97,8 @@
     $("schedLabel").textContent = "TODAY · " + S.fmtClock(periods[0].startMin).replace(" AM", "am").replace(" PM", "pm") + " – " + S.fmtClock(periods[periods.length - 1].endMin).replace(" AM", "am").replace(" PM", "pm");
 
     if (cur) {
-      setBadge(cur.type === "exam" ? "exam" : (cur.type === "lunch" ? "lunch" : ""), cur.type === "exam" ? "Zero hour" : (cur.type === "lunch" ? "Break time" : "In class"));
+      var isBrkType = cur.type === "lunch" || cur.type === "break" || cur.type === "meal";
+      setBadge(cur.type === "exam" ? "exam" : (isBrkType ? "lunch" : ""), cur.type === "exam" ? "Zero hour" : (isBrkType ? "Break time" : "In class"));
       $("nowName").textContent = cur.name;
       $("nowTime").textContent = S.fmtClock(cur.startMin) + " – " + S.fmtClock(cur.endMin);
       var remain = (cur.endMin - nowMin) * 60000;
@@ -119,30 +122,32 @@
       $("nextLine").textContent = "Classes resume tomorrow at " + S.fmtClock(periods[0].startMin);
     }
 
-    // ---- lunch countdown + alerts ----
-    if (lunch) {
-      var lunchStart = lunch.startMin, lunchEnd = lunch.endMin;
-      if (nowMin < lunchStart) {
-        var toLunch = (lunchStart - nowMin) * 60000;
-        $("lunchMain").textContent = "Lunch in " + S.fmtHuman(toLunch);
-        $("lunchSub").textContent = S.fmtClock(lunchStart) + " – " + S.fmtClock(lunchEnd) + " · " + lunch.name;
-        $("lunchTimer").textContent = S.fmtDur(toLunch);
-        $("lunchRow").classList.toggle("hot", toLunch <= 15 * 60000);
-        handleLunchAlerts(lunchStart - nowMin);
-      } else if (nowMin < lunchEnd) {
-        var left = (lunchEnd - nowMin) * 60000;
-        $("lunchMain").textContent = "Lunch ends in " + S.fmtHuman(left);
-        $("lunchSub").textContent = "Enjoy your food — back to class at " + S.fmtClock(lunchEnd);
+    // ---- break / meal countdown + alerts (juice, lunch, snack, dinner — all of them) ----
+    var brk = findBreakPeriod(periods, nowMin);
+    if (brk) {
+      var bp = brk.p, name = bp.name.replace(/ Break$/, "");
+      var breakAlertKey = "cw_alerts_" + S.dateKey(new Date()) + "_" + bp.startMin;
+      if (brk.state === "before") {
+        var toBrk = (bp.startMin - nowMin) * 60000;
+        $("lunchMain").textContent = name + " in " + S.fmtHuman(toBrk);
+        $("lunchSub").textContent = S.fmtClock(bp.startMin) + " – " + S.fmtClock(bp.endMin);
+        $("lunchTimer").textContent = S.fmtDur(toBrk);
+        $("lunchRow").classList.toggle("hot", toBrk <= 15 * 60000);
+        handleBreakAlerts(name, breakAlertKey, bp.startMin - nowMin);
+      } else { // during
+        var left = (bp.endMin - nowMin) * 60000;
+        $("lunchMain").textContent = name + " ends in " + S.fmtHuman(left);
+        $("lunchSub").textContent = "Enjoy — back to class at " + S.fmtClock(bp.endMin);
         $("lunchTimer").textContent = S.fmtDur(left);
         $("lunchRow").classList.add("hot");
-        showAlert("LUNCH IS ON — " + Math.ceil(left / 60000) + " min left. Eat well!");
-      } else {
-        $("lunchMain").textContent = "Lunch done for today";
-        $("lunchSub").textContent = "Hope it was good — see you tomorrow at lunch";
-        $("lunchTimer").textContent = "--:--";
-        $("lunchRow").classList.remove("hot");
-        hideAlert();
+        showAlert(name.toUpperCase() + " IS ON — " + Math.ceil(left / 60000) + " min left. Enjoy!");
       }
+    } else {
+      $("lunchMain").textContent = "All breaks done for today";
+      $("lunchSub").textContent = "Hope they were good — see you tomorrow";
+      $("lunchTimer").textContent = "--:--";
+      $("lunchRow").classList.remove("hot");
+      hideAlert();
     }
 
     // ---- rest of today list ----
@@ -167,19 +172,33 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
-  function handleLunchAlerts(minsToLunch) {
-    var today = "cw_alerts_" + S.dateKey(new Date());
-    var fired = lsGet(today, {});
+  function handleBreakAlerts(name, storageKey, minsToBreak) {
+    var fired = lsGet(storageKey, {});
     for (var i = 0; i < alertMilestones.length; i++) {
       var m = alertMilestones[i];
-      if (minsToLunch <= m && !fired[m]) {
+      if (minsToBreak <= m && !fired[m]) {
         fired[m] = true;
-        lsSet(today, fired);
-        if (m > 0) showAlert(milestoneMsgs[m], 45000);
-        else showAlert(milestoneMsgs[0], 120000);
+        lsSet(storageKey, fired);
+        showAlert(milestoneMsg(name, m), m > 0 ? 45000 : 120000);
         break;
       }
     }
+  }
+
+  // Finds the break/meal the day is currently "on" — first one in progress,
+  // otherwise the next upcoming one (juice break, lunch, snack, dinner, short break).
+  function findBreakPeriod(periods, nowMin) {
+    var isBreak = function (p) { return p.type === "lunch" || p.type === "break" || p.type === "meal"; };
+    var i, p;
+    for (i = 0; i < periods.length; i++) {
+      p = periods[i];
+      if (isBreak(p) && nowMin >= p.startMin && nowMin < p.endMin) return { p: p, state: "during" };
+    }
+    for (i = 0; i < periods.length; i++) {
+      p = periods[i];
+      if (isBreak(p) && p.startMin > nowMin) return { p: p, state: "before" };
+    }
+    return null; // every break and meal is done for today
   }
 
   var alertTimer = null;
@@ -201,6 +220,7 @@
   var qIndex = -1;
   var rotateTimer = null;
   var paused = false;
+  var fetchAbort = false;
 
   function googleNewsUrl(topic) {
     if (MOCK) return "mockfeed.xml?topic=" + topic.key;
