@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities">
+
+  <Identity Name="ClassroomWidgetProvider" Publisher="CN=ClassroomWidget" Version="1.0.0.0" />
+
+  <Properties>
+    <DisplayName>Classroom Widget</DisplayName>
+    <PublisherDisplayName>Meha</PublisherDisplayName>
+    <Logo>Assets\icon.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <!-- Widgets board + third-party widgets: Windows 11 22H2 (22621) or newer -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22621.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="ClassroomWidgetProvider.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Classroom Widget" Description="Classroom news + schedule widget"
+                          BackgroundColor="#1b1f27" Square150x150Logo="Assets\icon.png" Square44x44Logo="Assets\icon.png" />
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+
+  <Extensions>
+    <!-- Out-of-process COM server that implements IWidgetProvider -->
+    <Extension Category="windows.outOfProcessCOMServer" uap10:RuntimeBehavior="packagedComApp">
+      <OutOfProcessServer Executable="ClassroomWidgetProvider.exe" RunFullTrust="true">
+        <Class Id="fb882b80-80a7-4ef2-8aee-e98f2576f8da" DisplayName="Classroom Widget Provider" />
+      </OutOfProcessServer>
+    </Extension>
+
+    <!-- Registers the widget(s) with the Windows widgets board -->
+    <uap3:Extension Category="windows.appExtension">
+      <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Classroom Widget" Id="ClassroomWidget" PublicFolder="Public">
+        <uap3:Properties>
+          <WidgetProvider>
+            <ProviderIcons>
+              <Icon Path="Assets\icon.png" />
+            </ProviderIcons>
+            <Activation>
+              <!-- Same CLSID as the outOfProcessCOMServer Class Id above -->
+              <CreateInstance ClassId="fb882b80-80a7-4ef2-8aee-e98f2576f8da" />
+            </Activation>
+            <Definitions>
+              <Definition Id="ClassroomNews_Widget" DisplayName="Classroom News"
+                         Description="Rotating classroom headlines with photos and AI one-line summaries"
+                         AllowMultiple="false">
+                <Capabilities>
+                  <Capability>
+                    <Size Name="medium" />
+                  </Capability>
+                  <Capability>
+                    <Size Name="large" />
+                  </Capability>
+                </Capabilities>
+                <ThemeResources>
+                  <Icons>
+                    <Icon Path="Assets\icon.png" />
+                  </Icons>
+                  <Screenshots>
+                    <Screenshot Path="Assets\background.png" DisplayAltText="Classroom news preview" />
+                  </Screenshots>
+                </ThemeResources>
+              </Definition>
+            </Definitions>
+          </WidgetProvider>
+        </uap3:Properties>
+      </uap3:AppExtension>
+    </uap3:Extension>
+  </Extensions>
+</Package>
