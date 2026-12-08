@@ -9,7 +9,25 @@ window.CW_CONFIG = {
   maxItemsPerFetch: 6,         // headlines kept per topic per refresh
   maxQueue: 60,                // rotation queue size
   cycleFetchMinGapMinutes: 2,  // min minutes between cycle-end re-fetches
-  fetchTimeoutSeconds: 8,      // per-request timeout so slow proxies never stall the card
+  fetchTimeoutSeconds: 25,     // per-request timeout; public proxies need 15-25s for Google News.
+                               // first card still shows instantly (progressive per-topic commit)
+  maxNewsAgeHours: 36,         // RECENT NEWS ONLY: drop anything older than this
+
+  // Sports card — upcoming cricket + football fixtures, refreshed on its own
+  sportsRefreshMinutes: 10,
+  maxMatchesPerGroup: 5,
+  // Football: ESPN public scoreboard API (no key needed, CORS-enabled, verified)
+  footballLeagues: [
+    { slug: "ind.1",          name: "Indian Super League" },
+    { slug: "eng.1",          name: "Premier League" },
+    { slug: "uefa.champions", name: "Champions League" },
+    { slug: "esp.1",          name: "LaLiga" }
+  ],
+  // Cricket: no reliable key-less API exists. Order tried:
+  //   1. cricketdata.org (CricAPI) if a key is saved in config.local.js (cricketApiKey)
+  //   2. SofaScore hidden API, direct (works from normal home connections)
+  //   3. SofaScore through the allorigins proxy
+  // If all fail the card shows an honest "add a free key" message instead of fake data.
 
   // Auto-update: compares local version.js against GitHub every N minutes
   versionCheckMinutes: 10,
@@ -19,6 +37,9 @@ window.CW_CONFIG = {
   groqModel: "llama-3.1-8b-instant",
   groqEndpoint: "https://api.groq.com/openai/v1/chat/completions",
   groqKey: (window.LOCAL_CONFIG && window.LOCAL_CONFIG.groqApiKey) || "",
+
+  // Cricket fixtures key (free tier: cricketdata.org — 1000 requests/day)
+  cricketKey: (window.LOCAL_CONFIG && window.LOCAL_CONFIG.cricketApiKey) || "",
 
   // Where the updater looks for the new version tag
   repoRaw: "https://raw.githubusercontent.com/smdsqb/classroom-widget/main/",
