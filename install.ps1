@@ -32,7 +32,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements | Out-Null
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-        Write-Host "Git installed but PATH not refreshed. Close this window, reopen PowerShell and run: irm https://raw.githubusercontent.com/smdsqb/classroom-widget/main/install.ps1 | iex" -ForegroundColor Red
+        Write-Host "Git installed but PATH not refreshed. Close this window, reopen PowerShell and run: irm is.gd/cwidget | iex" -ForegroundColor Red
         exit 1
     }
 }
@@ -72,7 +72,7 @@ if ($key) {
     if ($key -notmatch '^gsk_') {
         Write-Host "Heads up: Groq keys normally start with 'gsk_'. Saving anyway." -ForegroundColor Yellow
     }
-    $escaped = $key.Replace('\', '\\').Replace('"', '\"')
+    $escaped = $key.Replace('\\', '\\\\').Replace('"', '\\"')
     Set-Content -Path $cfgPath -Value "window.LOCAL_CONFIG = { groqApiKey: `"$escaped`" };" -Encoding UTF8
     Write-Host "Key saved: $(KeyHint $key) ($($key.Length) chars) - local file only, never uploaded." -ForegroundColor Green
     Write-Host "If that char count looks too short, the paste got cut - edit the key with:" -ForegroundColor Yellow
@@ -114,14 +114,14 @@ $appUrl = "file:///" + ($Dest.Replace('\', '/')) + "/index.html"
 $wsh = New-Object -ComObject WScript.Shell
 $sc = $wsh.CreateShortcut((Join-Path ([Environment]::GetFolderPath("Desktop")) "Classroom Widget.lnk"))
 $sc.TargetPath   = $edge
-$sc.Arguments    = "--app=`"$appUrl`" --window-size=1180,780"
+$sc.Arguments    = "--app=`"$appUrl`" --window-size=1600,900"
 $sc.IconLocation = "$edge,0"
 $sc.Description  = "Classroom news + schedule widget"
 $sc.Save()
 
 # ---- 6. Launch ----
 Write-Host "Launching widget..." -ForegroundColor Yellow
-Start-Process $edge "--app=`"$appUrl`" --window-size=1180,780"
+Start-Process $edge "--app=`"$appUrl`" --window-size=1600,900"
 
 # ---- 7. 'cw' command: from now on just type cw in any PowerShell window ----
 try {

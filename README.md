@@ -23,7 +23,7 @@ git-ignored, never uploaded), installs Git if needed, clones the app to
 `%LOCALAPPDATA%\ClassroomWidget`, registers a hidden auto-update task (one
 UAC prompt; if admin rights are declined it falls back to a Startup-folder
 updater), creates a **Classroom Widget** desktop shortcut and opens the
-widget in an Edge app window (~1180×780, no browser bars). The widget only
+widget in an Edge app window (~1600×900, no browser bars). The widget only
 exists while that window is open — nothing runs or shows otherwise.
 
 ## Auto-updates
@@ -34,6 +34,26 @@ prompt was declined). Whenever you push code to this repo from anywhere,
 the classroom PC pulls it and the widget reloads itself (it also checks the
 version tag on GitHub every 10 minutes). To ship an update, bump
 `version.js` and push.
+
+## Layout
+
+The news card sits on top, full width, with big photos and headline; the schedule
+card runs horizontally below it (current class + countdown on the left, lunch
+row and the rest-of-today pills on the right). Article images come from the feed
+when available, otherwise the widget resolves the article's `og:image` in the
+background and caches it. Every feed request is time-boxed (8 s) so a slow proxy
+never leaves the card stuck on "Connecting to news feeds…" — the first headline
+that lands goes on screen immediately and failed refreshes retry after 2 minutes
+with a visible message.
+
+## Windows widgets board app (real Win+W widget)
+
+`winwidget/` contains a genuine Windows 11 widgets-board widget (shows up under
+Add widgets next to the Microsoft cards, like below "Discover"). It is a C#
+widget provider (`Microsoft.Windows.Widgets.Providers` / `IWidgetProvider`)
+packaged as MSIX, because that is the only way third-party widgets can enter the
+Windows widgets board (and the web-HTML widget mode is restricted to EEA
+devices). Build and install instructions: `winwidget/README.md`.
 
 ## Timetable (built in)
 
@@ -59,3 +79,4 @@ All times live in `js/schedule.js` — edit, bump `version.js`, push, done.
 | `js/app.js` | News fetch/rotate, Groq summaries, countdowns, auto-update check |
 | `install.ps1` / `register-task.ps1` / `update.ps1` | Installer + task registration + silent updater |
 | `version.js` | Version tag the updater watches |
+| `winwidget/` | Real widgets-board widget (C# IWidgetProvider, MSIX) |
