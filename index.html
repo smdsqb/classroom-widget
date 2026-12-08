@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Classroom Widget</title>
-<link rel="stylesheet" href="css/styles.css" />
+<link rel="stylesheet" href="css/styles.css?v=1.5.0" />
 </head>
 <body>
   <div class="shell">
@@ -62,6 +62,19 @@
           </div>
         </article>
 
+        <article class="card sports-card" id="sportsCard">
+          <div class="sports-head">
+            <p class="sports-label">UPCOMING MATCHES</p>
+            <span class="sports-badge" id="sportsBadge">Fetching&hellip;</span>
+          </div>
+          <div class="sports-scroll">
+            <p class="sports-group">CRICKET</p>
+            <div class="sports-list" id="cricketList"><div class="m-none">Fetching cricket fixtures&hellip;</div></div>
+            <p class="sports-group">FOOTBALL</p>
+            <div class="sports-list" id="footballList"><div class="m-none">Fetching football fixtures&hellip;</div></div>
+          </div>
+        </article>
+
         <article class="card sched-card" id="schedCard">
           <div class="sched-left">
             <div class="sched-head">
@@ -98,9 +111,9 @@
     </main>
   </div>
 
-  <script src="config.local.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/schedule.js"></script>
-  <script src="js/app.js"></script>
+  <script src="config.local.js?v=1.5.0"></script>
+  <script src="js/config.js?v=1.5.0"></script>
+  <script src="js/schedule.js?v=1.5.0"></script>
+  <script src="js/app.js?v=1.5.0"></script>
 </body>
 </html>
